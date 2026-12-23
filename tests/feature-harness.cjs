@@ -1,4 +1,4 @@
-﻿const fs = require("node:fs");
+const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
@@ -6,6 +6,7 @@ function createHarness(file, defaults = {}) {
   const elements = new Map();
   const saved = new Map();
   const notifications = [];
+  const downloads = [];
   let lastModal = null;
 
   function element(id) {
@@ -40,7 +41,8 @@ function createHarness(file, defaults = {}) {
         focus() {},
         select() {},
         remove() {},
-        appendChild() {}
+        appendChild() {},
+        click() {}
       };
       elements.set(id, node);
     }
@@ -83,7 +85,8 @@ function createHarness(file, defaults = {}) {
   };
 
   const document = {
-    body: { appendChild() {} },
+    body: { appendChild() {},
+        click() {} },
     createElement() { return element("created-element"); }
   };
 
@@ -108,15 +111,27 @@ function createHarness(file, defaults = {}) {
     },
     Date,
     Math,
+    Blob: class {
+      constructor(parts, options) {
+        this.parts = parts;
+        this.options = options;
+      }
+    },
+    URL: {
+      createObjectURL(blob) {
+        downloads.push(blob);
+        return "blob:solar-test";
+      },
+      revokeObjectURL() {}
+    },
+    setTimeout(fn) { fn(); return 1; },
     console
   }, { filename: file });
 
-  return {
-    el: element,
+  return { el: element,
     saved,
     notifications,
-    getModal: () => lastModal
-  };
+    getModal: () => lastModal, downloads };
 }
 
 module.exports = { createHarness };

@@ -40,7 +40,7 @@ function renderSavedEstimates(){
         '</td><td>'+displayCurrency(item.monthlySavings)+
         '</td><td>'+payback+
         '</td><td>'+displayCurrency(item.netGain)+
-        '</td><td><button type="button" class="btn alt sm" data-estimate-remove="'+UI.esc(item.id)+'">Remove</button></td></tr>';
+        '</td><td><button type="button" class="btn alt sm" data-estimate-load="'+UI.esc(item.id)+'">Load</button> <button type="button" class="btn alt sm" data-estimate-remove="'+UI.esc(item.id)+'">Remove</button></td></tr>';
     }).join("")+
     '</tbody></table></div>';
 }
@@ -106,6 +106,43 @@ $("#copy").onclick=function(){if(!last)return UI.toast("Calculate first","err");
 $("#saveEstimate").onclick=saveCurrentEstimate;
 
 $("#estimateComparisons").addEventListener("click",function(e){
+  var loadButton=e.target.closest("[data-estimate-load]");
+
+  if(loadButton){
+    var loadId=loadButton.getAttribute("data-estimate-load");
+    var saved=storedEstimates().find(function(item){
+      return String(item.id)===loadId;
+    });
+
+    if(!saved||!saved.inputs){
+      UI.toast("Saved estimate data is unavailable","err");
+      return;
+    }
+
+    var fields={
+      bill:"bill",
+      tariff:"tariff",
+      sun:"sun",
+      roof:"roof",
+      subsidy:"subsidy",
+      esc:"tariffIncrease"
+    };
+
+    Object.keys(fields).forEach(function(field){
+      var value=saved.inputs[fields[field]];
+      if(Number.isFinite(Number(value)) && value!==null && value!==""){
+        $("#"+field).value=value;
+      }
+    });
+
+    calc(true);
+
+    if(last)UI.toast("Saved estimate loaded","ok");
+    else UI.toast("Saved estimate contains invalid inputs","err");
+
+    return;
+  }
+
   var button=e.target.closest("[data-estimate-remove]");
   if(!button)return;
 
@@ -118,12 +155,80 @@ $("#estimateComparisons").addEventListener("click",function(e){
   renderSavedEstimates();
   UI.toast("Saved estimate removed","ok");
 });
-
 $("#clearComparisons").onclick=function(){
   UI.store.set(SAVED_KEY,[]);
   renderSavedEstimates();
   UI.toast("Saved comparisons cleared","ok");
 };
 
+$("#exportComparisons").onclick=function(){
+  var items=storedEstimates();
+
+  if(!items.length){
+    UI.toast("Save at least one estimate first","err");
+    return;
+  }
+
+  function csvCell(value){
+    var text=String(value===undefined||value===null?"":value);
+
+    if(typeof value==="string" && /^[\t\r ]*[=+\-@]/.test(text)){
+      text="'"+text;
+    }
+
+    return '"'+text.replace(/"/g,'""')+'"';
+  }
+
+  var headers=[
+    "Estimate",
+    "System kW",
+    "Net Cost INR",
+    "Monthly Savings INR",
+    "Payback Years",
+    "25 Year Net Gain INR",
+    "Monthly Bill INR",
+    "Tariff INR per kWh",
+    "Sun Hours per Day",
+    "Roof Area Square Metres",
+    "Subsidy Percent",
+    "Tariff Increase Percent"
+  ];
+
+  var rows=items.map(function(item){
+    var input=item.inputs||{};
+
+    return [
+      item.label,
+      item.systemKw,
+      item.netCost,
+      item.monthlySavings,
+      item.payback===null?">25":item.payback,
+      item.netGain,
+      input.bill,
+      input.tariff,
+      input.sun,
+      input.roof,
+      input.subsidy,
+      input.tariffIncrease
+    ];
+  });
+
+  var csv=[headers].concat(rows).map(function(row){
+    return row.map(csvCell).join(",");
+  }).join("\r\n");
+
+  var blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+  var url=URL.createObjectURL(blob);
+  var link=document.createElement("a");
+
+  link.href=url;
+  link.download="solarsphere-estimate-comparisons.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(function(){URL.revokeObjectURL(url)},0);
+  UI.toast("Comparisons exported","ok");
+};
 renderSavedEstimates();
 window.addEventListener("resize",draw);window.addEventListener("themechange",draw);calc(true);})();

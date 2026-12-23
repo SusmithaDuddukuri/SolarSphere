@@ -1,4 +1,4 @@
-﻿const { test } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createHarness } = require("./feature-harness.cjs");
 
@@ -75,7 +75,8 @@ test("Removing an estimate preserves the remaining comparisons", () => {
 
   app.el("#estimateComparisons").dispatch("click", {
     target: {
-      closest() {
+      closest(selector) {
+        if (selector !== "[data-estimate-remove]") return null;
         return {
           getAttribute() { return removeId; }
         };
