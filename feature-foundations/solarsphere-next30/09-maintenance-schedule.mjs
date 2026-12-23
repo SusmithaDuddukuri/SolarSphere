@@ -1,68 +1,11 @@
-﻿const definition = Object.freeze({
+import { createFeatureDefinition } from "./shared-feature-definition.mjs";
+
+const definition = createFeatureDefinition({
   id: "maintenance-schedule",
   title: "Add preventive maintenance schedules",
   area: "maintenance",
   description: "Define scheduled maintenance activities and due dates.",
-
-  requiredFields: Object.freeze(["id", "createdAt"]),
-
-  validateRecord(record) {
-    const errors = [];
-
-    if (!record || typeof record !== "object" || Array.isArray(record)) {
-      return {
-        valid: false,
-        errors: ["Record must be a plain object."]
-      };
-    }
-
-    for (const field of this.requiredFields) {
-      if (
-        record[field] === undefined ||
-        record[field] === null ||
-        record[field] === ""
-      ) {
-        errors.push(field + " is required.");
-      }
-    }
-
-    return {
-      valid: errors.length === 0,
-      errors
-    };
-  },
-
-  createRecord(input = {}) {
-    const record = {
-      ...input,
-      id: input.id || "maintenance-schedule-" + Date.now(),
-      createdAt: input.createdAt || new Date().toISOString()
-    };
-
-    const validation = this.validateRecord(record);
-
-    if (!validation.valid) {
-      throw new Error(validation.errors.join(" "));
-    }
-
-    return Object.freeze(record);
-  },
-
-  summarizeRecords(records = []) {
-    const safeRecords = Array.isArray(records) ? records : [];
-
-    const validCount = safeRecords.filter((record) => {
-      return this.validateRecord(record).valid;
-    }).length;
-
-    return {
-      feature: this.id,
-      area: this.area,
-      total: safeRecords.length,
-      valid: validCount,
-      invalid: safeRecords.length - validCount
-    };
-  }
+  requiredFields: ["id", "createdAt"]
 });
 
 export { definition };
